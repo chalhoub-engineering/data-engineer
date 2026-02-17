@@ -1,0 +1,12 @@
+cities:
+  - Dubai
+  - London
+  - Riyadh
+
+database:
+  path: "data/weather.duckdb"
+  calendar_start: "2024-01-01"
+
+api:
+  retry_attempts: 3
+  timeout: 10
