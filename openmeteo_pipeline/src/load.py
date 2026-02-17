@@ -14,26 +14,26 @@ def init_database(con, schema_path="schema.sql"):
     logger.info("Database initialized")
 
 
-def init_calendar_table(con, start='2024-01-01'):
-    """Populate/extend hour calendar to current date"""
+def init_calendar_table(con, start='2024-01-01', future_days=30):
+    """Populate/extend hour calendar from start to future_days ahead"""
     from datetime import datetime, timedelta
     
-    # End date is today
-    end = datetime.now().strftime('%Y-%m-%d')
+    # End date is today + future_days (to cover forecast data)
+    end = (datetime.now() + timedelta(days=future_days)).strftime('%Y-%m-%d')
     
     # Get current max date in calendar
     result = con.execute("SELECT MAX(ts_utc) FROM dim_hour_calendar").fetchone()
     current_max = result[0] if result[0] else None
     
     if current_max is None:
-        # First time: populate from start to today
+        # First time: populate from start to end
         con.execute(f"""
             INSERT INTO dim_hour_calendar 
             SELECT unnest(generate_series('{start}'::TIMESTAMP, '{end}'::TIMESTAMP, INTERVAL '1 hour'))
         """)
         logger.info(f"Calendar created ({start} to {end})")
     elif current_max.strftime('%Y-%m-%d') < end:
-        # Extend: add hours from current_max to today
+        # Extend: add hours from current_max to end
         next_hour = (current_max + timedelta(hours=1)).strftime('%Y-%m-%d %H:%M:%S')
         con.execute(f"""
             INSERT INTO dim_hour_calendar 

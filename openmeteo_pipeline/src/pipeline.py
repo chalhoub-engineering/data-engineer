@@ -22,6 +22,7 @@ def main():
     cities = config["cities"]
     db_path = config["database"]["path"]
     calendar_start = config["database"].get("calendar_start", "2024-01-01")
+    calendar_future_days = config["database"].get("calendar_future_days", 30)
     retries = config["api"]["retry_attempts"]
     timeout = config["api"]["timeout"]
     
@@ -29,7 +30,7 @@ def main():
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(db_path)
     init_database(con, "schema.sql")
-    init_calendar_table(con, start=calendar_start)
+    init_calendar_table(con, start=calendar_start, future_days=calendar_future_days)
     
     # Process cities
     success, failed = 0, 0

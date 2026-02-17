@@ -5,7 +5,8 @@ cities:
 
 database:
   path: "data/weather.duckdb"
-  calendar_start: "2024-01-01"
+  calendar_start: "2026-02-17"
+  calendar_future_days: 14
 
 api:
   retry_attempts: 3

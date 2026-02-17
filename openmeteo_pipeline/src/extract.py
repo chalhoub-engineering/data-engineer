@@ -95,10 +95,12 @@ def fetch_city_data(city, retries=3, timeout=10, save_raw=True, raw_dir="data/ra
 
 def save_raw_json(city, data, raw_dir="data/raw"):
     """Save raw API response to JSON file for replay/debug"""
-    path = Path(raw_dir)
+    # Organize by date, one file per city per day
+    date_str = datetime.now().strftime("%Y-%m-%d")
+    path = Path(raw_dir) / date_str
     path.mkdir(parents=True, exist_ok=True)
-    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-    filepath = path / f"{city.lower().replace(' ', '_')}_{ts}.json"
+    
+    filepath = path / f"{city.lower().replace(' ', '_')}.json"
     with open(filepath, 'w') as f:
         json.dump(data, f, indent=2)
     logger.info(f"Saved raw JSON: {filepath}")
