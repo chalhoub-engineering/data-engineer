@@ -1,152 +1,70 @@
-# Data Engineer — Take-Home Case Study
+# Data Engineer — Case Study
 
-Welcome! This repository contains a **take-home case study** for the Data Engineer position.
+## About this case study
 
----
+This case study has two parts. In the first you build a small but complete data product: a pipeline that collects data from a public source of your choice, stores it, models it with SQL and shows it on a simple dashboard. In the second you answer three short questions about running that pipeline in production.
 
-## 📋 Objective
+There is no single correct answer. We are interested in the pipeline working, and just as much in the decisions behind it: what you chose, what you deliberately left out, and what you would do differently with more time.
 
-Build a small, production-minded data product that:
+Please limit your work to around 4 hours in total, roughly 3.5 on the build and half an hour on the questions. If you run out of time, stop and write down what is missing. A smaller pipeline that runs is worth more than a larger one that does not.
 
-1. Ingests hourly weather and hourly air-quality data for multiple cities from [Open-Meteo](https://open-meteo.com/) (no auth),
-2. Saves raw and modelled data into a DB of your choice (local or cloud),
-3. Produces join-ready tables and non-trivial SQL metrics,
-4. Publishes a dashboard (Streamlit provided as an example; any BI is fine).
+## Part 1: Build the pipeline
 
----
+Choose a public data source that keeps producing new records over time, so that there is something to ingest incrementally. It should be free, need no paid account, and give you timestamped records for a few related entities, such as measurements per location or prices per currency. Good options are the [Open-Meteo](https://open-meteo.com/en/docs) weather and air-quality APIs, the [USGS earthquake catalog](https://earthquake.usgs.gov/fdsnws/event/1/) and the [Frankfurter](https://frankfurter.dev/) exchange-rate API. Any source that gives you at least 10,000 rows is fine. Tell us briefly why you chose it.
 
-## 📡 Data Sources (choose at least these three per city)
+Everything must run locally: Python and a database that needs no cloud account, such as DuckDB, SQLite or PostgreSQL in Docker. You may write the transformations as plain SQL files or use a framework such as dbt.
 
-- **Geocoding** (city → lat/lon, timezone)
-- **Forecast (hourly)** (e.g., temperature, humidity, wind)
-- **Air Quality (hourly)** (e.g., PM10, PM2.5, ozone, UV)
-- **Elevation** (enrichment; static)
+1. **Extract.** Write a Python script that pulls data from the source for a time window. The window must be a parameter, with a sensible default. Save every response or file exactly as you received it, organised by source and extraction date, for example `raw/open_meteo/2026-11-06/`, before you transform anything, so that a run can be replayed without calling the source again.
+2. **Load.** Load the raw files into your database. Keep the data close to the source at this stage, and record the load timestamp and the source file on each row.
+3. **Make it incremental.** Keep a watermark for each thing you extract, for example per endpoint and location, so that each run fetches and loads only what is new, not the full history every time. Running the pipeline twice in a row must not duplicate or change any rows.
+4. **Model the data.** Build at least one dimension and one fact table from the raw data, with a clear grain, typed columns, consistent units and timestamps in UTC. Add checks for keys, nulls and the relationship between the fact and the dimension.
+5. **Write the metrics.** Build at least three metrics in SQL on top of the model, as views or tables that a dashboard can read directly. Between them they must include a window function, such as a rolling average or a rank; a conditional KPI with a threshold taken from configuration, such as the number of hours above a limit; and a calendar of periods, so that hours or days with no data appear as gaps and are not silently dropped.
+6. **Build a dashboard.** Use Streamlit or any other tool you like. It must read the metrics from your database, with a filter on one entity and on the date range, two or three KPIs, two charts and a small table of the most recent rows. Keep it simple: we will not score the design.
+7. **Make it runnable.** Provide a single entry point, for example `python run_pipeline.py` or `make run`, that executes steps 1 to 5 in order. We will run it on a clean machine with only Docker and Python installed.
+8. **Show that it is incremental.** Run the pipeline at least twice, with new data arriving between two of the runs; running it for two consecutive time windows is fine. Include evidence in your README, such as row counts or run logs, that the later run added only the new data and that repeating a run changed nothing.
 
-> *Optional bonus: Historical weather backfill for QA and gap-filling.*
+Real data is messy, and your chosen source will contain records that are missing, duplicated, late, or revised after they were first published. Decide how to treat them and tell us what you found and what you decided.
 
----
+We expect the engineering standards you would apply to code a team will maintain: configuration through a file or environment variables with nothing hard-coded and no credentials committed, logging, timeouts and retries on calls to the source, pinned dependencies, and automated tests for the watermark logic and for at least one transformation.
 
-## ⚙️ Functional Requirements
+## Part 2: Short questions
 
-### Incrementality & Idempotency
+Now assume the pipeline is going into production, runs every hour, and feeds a report that a business team reads each morning at 07:00.
 
-- Maintain a watermark per endpoint & per city (e.g., max `ts_utc` processed).
-- Each run only ingests new hours > watermark; re-runs are safe.
+Answer the three questions below in the README, in no more than a page in total and with no code. A few sentences each is enough.
 
-### Persistence
+1. **Scheduling and failures.** How would you schedule the pipeline, and what should happen when a run fails halfway or the source is unavailable for a few hours?
+2. **Source changes.** What should happen when the source adds, removes or renames a field?
+3. **Scale.** If the source sent a hundred times more data, which part of your implementation would break first, and what would you change?
 
-- Store raw JSON for replay/debug.
-- Load normalised rows into your chosen DB (DuckDB/SQLite/Postgres/BigQuery/etc.).
+## What we look for
 
-### Data Model (minimum)
+| Area | Expectation |
+| --- | --- |
+| Correctness | The pipeline runs end to end from one command, and the figures on the dashboard can be traced back to the raw data |
+| Idempotency and incrementality | Watermarks limit what each run does; repeated runs are safe; new windows add only new data |
+| Data modelling | Clear grains, sensible keys, consistent units and timestamps, raw data separated from the model |
+| SQL | Window functions, conditional logic and a calendar used correctly, in SQL that is easy to read |
+| Data quality | Problems in the source data are found, handled deliberately and covered by checks |
+| Engineering quality | Readable, configurable, tested code with a history of meaningful commits |
+| Communication | A README that lets us run and understand your work without asking you |
 
-- `dim_location(place_id, name, country, lat, lon, timezone, elevation_m)`
-- `fct_weather(place_id, ts_utc, temp_c, rh_pct, wind_ms)`
-- `fct_air(place_id, ts_utc, pm10, pm2_5, ozone, uv_index)`
-- Join view: `mv_env_hourly` = inner join on `(place_id, ts_utc)`
+## Deliverables
 
-### Non-trivial SQL
+A private Git repository containing:
 
-- Use at least one **window function** (e.g., 24-hour rolling averages).
-- Derive conditional KPIs (e.g., "hot & hazy hour" when `temp_c > 35` AND `pm2_5 > 25`).
-- Handle missing hours using a date/hour calendar + left join + `COALESCE`.
+- the extraction and load scripts, the SQL for your model and metrics, the tests, the dashboard and the entry point;
+- a README with run instructions, your choice of source, your design decisions, the data issues you found, a screenshot of the dashboard, the evidence for step 8 and known limitations;
+- your answers to Part 2, in the README.
 
-### Dashboard (tool of your choice)
+Please do not commit the raw data or the database file.
 
-- **Filters:** City(ies), Date range
-- **KPIs:** Median Temp, PM2.5 P95, Hot & Hazy Hours/day
-- **Charts:** Hourly line(s) and daily bars; a small table for recent rows
-- Must query the joined dataset (e.g., `mv_env_hourly`) from your DB.
+## Practical details
 
----
+Please create your own private repository rather than forking this one, and grant access to [daniel-rosiak](https://github.com/daniel-rosiak) and [ivansinitsyn-cmy](https://github.com/ivansinitsyn-cmy) at least 24 hours before the session.
 
-## 🏗️ Engineering Quality
+The session lasts 60 minutes: a 10-minute demo of the pipeline and the dashboard, 20 minutes walking us through the code and your answers, and 30 minutes of Q&A. We may ask you to make a small change to your solution during the session, so please have it ready to run.
 
-- Config-driven (YAML/ENV) endpoints, variables, cities, DB URL.
-- Logging (at least INFO level), basic error handling & retries.
-- Tests: unit test the watermark logic and at least one transformation.
-- Docs: concise README with how to run, how to change DB, and design notes.
+The brief is intentionally incomplete. Please state any assumptions you make, and feel free to email the recruiter with questions before the session.
 
----
-
-## 📂 Repository Structure
-
-We provide two **starter skeletons** to save you boilerplate time. You are free to modify, extend, or replace them entirely.
-
-```
-├── openmeteo_pipeline/        # Starter ETL pipeline (Python + DuckDB)
-│   ├── src/
-│   │   ├── pipeline.py        # Main entry point
-│   │   ├── extract.py         # API calls (geocoding, forecast, air quality)
-│   │   ├── transform.py       # Normalization & merging
-│   │   └── load.py            # Write to DuckDB
-│   ├── tests/
-│   │   └── test_imports.py    # Test skeleton — extend with your own tests
-│   ├── requirements.txt
-│   └── README.md
-├── openmeteo_dashboard/       # Starter Streamlit dashboard
-│   ├── app.py                 # Minimal Streamlit app
-│   ├── requirements.txt
-│   └── README.md
-└── README.md                  # ← You are here
-```
-
-## 🚀 Getting Started
-
-### Pipeline
-
-```bash
-cd openmeteo_pipeline
-pip install -r requirements.txt
-python src/pipeline.py
-```
-
-### Dashboard
-
-```bash
-cd openmeteo_dashboard
-pip install -r requirements.txt
-streamlit run app.py
-```
-
----
-
-## ✅ What We're Looking For
-
-| Area                     | Expectation                                                                 |
-|--------------------------|-----------------------------------------------------------------------------|
-| **Correctness**          | Pipeline ingests data, models it correctly, dashboard displays it           |
-| **Incrementality**       | Watermark-based ingestion; re-runs are safe and idempotent                  |
-| **Data Modelling**       | `dim_location`, `fct_weather`, `fct_air`, `mv_env_hourly` (or equivalent)  |
-| **SQL Skills**           | Window functions, conditional KPIs, calendar-based gap handling             |
-| **Engineering Quality**  | Config-driven, logging, error handling, tests, clean code                   |
-| **Documentation**        | README with run instructions, design notes, trade-offs, known limitations   |
-
----
-
-## 📦 Deliverables
-
-1. **ETL repo** with modular code (extract/normalise/load), SQL DDL, tests, and a state file for watermarks.
-2. **Dashboard repo** (Streamlit provided as example; any reporting tool acceptable).
-3. **README + short design note** (1–2 pages): incrementality, timezones, schema, trade-offs, and known limitations.
-4. **Evidence of idempotency** (e.g., run logs or a note describing re-run behaviour).
-
----
-
-## ✔️ Acceptance Criteria
-
-- Pulls ≥ 2 cities; resolves via Geocoding; enriches Elevation.
-- Ingests hourly Forecast and hourly Air Quality; loads to DB with upserts on `(place_id, ts_utc)`.
-- Maintains per-endpoint watermarks; re-runs do not duplicate data.
-- Exposes `mv_env_hourly` (joined hourly weather + air data) and supports the required KPIs & charts.
-- Dashboard runs locally (or cloud) and reads from the chosen DB.
-
----
-
-## ⏱️ Time Expectation
-
-This is designed to be completable in **4–6 hours**. Focus on demonstrating solid engineering practices over pixel-perfect dashboards.
-
-## 💬 Questions?
-
-If anything in the case study is unclear, please don't hesitate to reach out. Good luck!
+You may use AI tools, as you would in your day-to-day work. However, please be prepared to explain and justify every line and every decision.
