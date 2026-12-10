@@ -1,46 +1,26 @@
 # Python
 __pycache__/
 *.py[cod]
-*.egg-info/
-dist/
-build/
-*.egg
-
-# Virtual environments
 .venv/
 venv/
-env/
+.pytest_cache/
 
-# DuckDB / SQLite
+# dbt
+target/
+dbt_packages/
+logs/
+
+# Local configuration and data
+.env
+data/
+raw/
 *.duckdb
 *.duckdb.wal
 *.sqlite
 *.db
+*.log
 
-# Data artefacts
-data/
-raw_json/
-*.json
-!config.json
-
-# IDE
+# IDE and OS
 .vscode/
 .idea/
-*.swp
-*.swo
-
-# OS
 .DS_Store
-Thumbs.db
-
-# Archives (not needed in repo)
-*.zip
-
-# Jupyter
-.ipynb_checkpoints/
-
-# Pytest
-.pytest_cache/
-
-# Logs
-*.log
